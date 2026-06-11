@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interactive Integration & Riemann Sum Calculator</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Math.js for safe parsing and evaluation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.js"></script>
+  <!-- FontAwesome for gorgeous icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(241, 245, 249, 1);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.5);
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.8);
+    }
+    /* Simple custom switch styling */
+    .toggle-checkbox:checked {
+      right: 0;
+      border-color: #4f46e5;
+      background-color: #4f46e5;
+    }
+    .toggle-checkbox:checked + .toggle-label {
+      background-color: #c7d2fe;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-full flex flex-col overflow-hidden font-sans">
+
+  <!-- Header Banner -->
+  <header class="bg-white border-b border-slate-200 py-3 px-6 shrink-0 flex items-center justify-between shadow-xs">
+    <div class="flex items-center space-x-3">
+      <div class="bg-indigo-600 text-white p-2 rounded-lg flex items-center justify-center">
+        <i class="fa-solid fa-calculator text-lg"></i>
+      </div>
+      <div>
+        <h1 class="font-bold text-lg text-slate-900 leading-tight">Integral Explorer</h1>
+        <p class="text-xs text-slate-500">Interactive Riemann Sum & Integration Visualizer</p>
+      </div>
+    </div>
+    <div class="flex items-center space-x-4">
+      <button id="btn-reset-view" class="px-3 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition rounded-md flex items-center gap-1">
+        <i class="fa-solid fa-arrows-to-eye"></i> Reset Graph View
+      </button>
+      <button id="btn-help" class="px-3 py-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition rounded-md flex items-center gap-1">
+        <i class="fa-regular fa-circle-question"></i> Help Guide
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="grow flex flex-col md:flex-row overflow-hidden">
+    
+    <!-- Left Sidebar: Controls & Metrics -->
+    <aside class="w-full md:w-[420px] bg-white border-r border-slate-200 flex flex-col shrink-0 overflow-y-auto">
+      
+      <!-- Section: Math Inputs -->
+      <div class="p-5 border-b border-slate-100 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Function Definition</h2>
+          <span class="text-xs px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded-full font-semibold">Active</span>
+        </div>
+        
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1" for="input-fx">
+            Function <span class="font-mono text-xs text-indigo-600">f(x) =</span>
+          </label>
+          <div class="relative rounded-md shadow-xs">
+            <input 
+              type="text" 
+              id="input-fx" 
+              value="x * sin(x) + 2" 
+              placeholder="e.g., x^2 - 3, sin(x), exp(-x)" 
+              class="w-full pl-3 pr-10 py-2.5 border border-slate-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-mono text-base transition"
+            >
+            <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+              <span id="fx-status-icon" class="text-emerald-500">
+                <i class="fa-solid fa-circle-check"></i>
+              </span>
+            </div>
+          </div>
+          <p id="fx-error" class="hidden text-xs text-rose-500 mt-1 font-medium"></p>
+        </div>
+
+        <!-- Limits a and b inputs -->
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1" for="input-a">Lower Bound (a)</label>
+            <div class="relative">
+              <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 font-mono text-sm">a =</div>
+              <input 
+                type="number" 
+                id="input-a" 
+                step="0.1" 
+                value="0.0" 
+                class="w-full pl-10 pr-3 py-1.5 border border-slate-300 rounded-md focus:outline-hidden focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 font-mono text-sm"
+              >
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1" for="input-b">Upper Bound (b)</label>
+            <div class="relative">
+              <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 font-mono text-sm">b =</div>
+              <input 
+                type="number" 
+                id="input-b" 
+                step="0.1" 
+                value="6.28" 
+                class="w-full pl-10 pr-3 py-1.5 border border-slate-300 rounded-md focus:outline-hidden focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 font-mono text-sm"
+              >
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section: Approximation Controls -->
+      <div class="p-5 border-b border-slate-100 space-y-4">
+        <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Approximation Parameters</h2>
+        
+        <!-- Method Chooser -->
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-2">Integration Method</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button data-method="left" class="btn-method py-2 px-3 text-xs font-medium rounded-lg border transition text-center flex flex-col items-center gap-1 bg-white hover:bg-slate-50 border-slate-200">
+              <span class="font-bold">Left Riemann</span>
+              <span class="text-[10px] text-slate-400">Rectangles (Left-align)</span>
+            </button>
+            <button data-method="right" class="btn-method py-2 px-3 text-xs font-medium rounded-lg border transition text-center flex flex-col items-center gap-1 bg-white hover:bg-slate-50 border-slate-200">
+              <span class="font-bold">Right Riemann</span>
+              <span class="text-[10px] text-slate-400">Rectangles (Right-align)</span>
+            </button>
+            <button data-method="midpoint" class="btn-method py-2 px-3 text-xs font-medium rounded-lg border transition text-center flex flex-col items-center gap-1 bg-white hover:bg-indigo-50 hover:border-indigo-300 border-slate-200">
+              <span class="font-bold">Midpoint Sum</span>
+              <span class="text-[10px] text-indigo-600">Rectangles (Midpoint)</span>
+            </button>
+            <button data-method="trapezoid" class="btn-method py-2 px-3 text-xs font-medium rounded-lg border transition text-center flex flex-col items-center gap-1 bg-white hover:bg-slate-50 border-slate-200">
+              <span class="font-bold">Trapezoidal Rule</span>
+              <span class="text-[10px] text-slate-400">Slanted Top Trapezoids</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Slider for Intervals n -->
+        <div>
+          <div class="flex justify-between items-center mb-1">
+            <label for="input-n" class="text-sm font-medium text-slate-700">Subintervals (n)</label>
+            <span id="label-n-val" class="px-2.5 py-0.5 bg-indigo-100 text-indigo-800 text-xs font-bold rounded font-mono">10</span>
+          </div>
+          <input 
+            type="range" 
+            id="input-n" 
+            min="1" 
+            max="150" 
+            value="10" 
+            class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+          >
+          <div class="flex justify-between text-[10px] text-slate-400 font-mono mt-1">
+            <span>n = 1</span>
+            <span>n = 75</span>
+            <span>n = 150</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section: Live Results & Calculation Metrics -->
+      <div class="p-5 grow bg-slate-50 space-y-4">
+        <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Calculated Values</h2>
+        
+        <!-- Live Comparison Panel -->
+        <div class="grid grid-cols-2 gap-3">
+          <!-- Analytical Integral (Simulated exact value with 10k subdivisions) -->
+          <div class="bg-white p-4 rounded-xl shadow-xs border border-slate-100 flex flex-col justify-between">
+            <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-tight">Exact Integral</span>
+            <div class="my-2">
+              <span id="val-exact" class="text-2xl font-black text-slate-900 font-mono">0.0000</span>
+            </div>
+            <span class="text-[10px] text-emerald-600 flex items-center gap-1">
+              <i class="fa-solid fa-infinity"></i> Precise Calculus
+            </span>
+          </div>
+
+          <!-- Numerical Approximation -->
+          <div class="bg-indigo-600 p-4 rounded-xl shadow-xs text-white flex flex-col justify-between">
+            <span class="text-[11px] font-semibold text-indigo-200 uppercase tracking-tight">Approximation</span>
+            <div class="my-2">
+              <span id="val-approx" class="text-2xl font-black font-mono">0.0000</span>
+            </div>
+            <span id="approx-desc" class="text-[10px] text-indigo-200 flex items-center gap-1">
+              <i class="fa-solid fa-shapes"></i> Midpoint Sum
+            </span>
+          </div>
+        </div>
+
+        <!-- Discrepancy & Stats -->
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden divide-y divide-slate-100">
+          <!-- Absolute Error -->
+          <div class="p-3.5 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+              <div class="w-2 h-2 rounded-full bg-amber-500"></div>
+              <span class="text-xs font-semibold text-slate-600">Absolute Error</span>
+            </div>
+            <span id="val-error" class="text-sm font-bold font-mono text-slate-900">0.0000</span>
+          </div>
+          <!-- Percent Error -->
+          <div class="p-3.5 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+              <div class="w-2 h-2 rounded-full bg-rose-500"></div>
+              <span class="text-xs font-semibold text-slate-600">Percent Error</span>
+            </div>
+            <span id="val-pct-error" class="text-sm font-bold font-mono text-slate-900">0.00%</span>
+          </div>
+          <!-- Width of each slice -->
+          <div class="p-3.5 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+              <div class="w-2 h-2 rounded-full bg-slate-400"></div>
+              <span class="text-xs font-semibold text-slate-600">Slice Width (&Delta;x)</span>
+            </div>
+            <span id="val-deltax" class="text-sm font-bold font-mono text-slate-900">0.0000</span>
+          </div>
+        </div>
+
+        <!-- Legend -->
+        <div class="bg-slate-100 p-3 rounded-lg border border-slate-200 text-xs text-slate-600 space-y-2">
+          <div class="font-semibold text-slate-700">Visual Legend:</div>
+          <div class="flex items-center gap-2">
+            <span class="w-4 h-3 bg-indigo-500 bg-opacity-35 border border-indigo-600 rounded"></span>
+            <span>Approximate Riemann sum area ($S_n$)</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-4 h-0.5 border-t-2 border-dashed border-emerald-600"></span>
+            <span>Exact boundary line / Area under $f(x)$</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-4 h-3 bg-red-500 bg-opacity-20 border-l border-r border-red-500"></span>
+            <span>Interactive integration bounds ($a$, $b$) - Drag on graph!</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Workspace: Interactive Graph & Canvas -->
+    <main class="grow flex flex-col relative bg-slate-900 overflow-hidden">
+      
+      <!-- Graph HUD overlay (Top-Left status bar) -->
+      <div class="absolute top-4 left-4 z-10 bg-slate-950/80 backdrop-blur-md rounded-lg px-4 py-2 text-white border border-slate-800 text-xs flex flex-wrap gap-x-4 gap-y-1 shadow-lg pointer-events-none">
+        <div class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
+          <span>Cursor: <strong id="hud-coords" class="font-mono">x: 0.00, y: 0.00</strong></span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-slate-400 font-semibold">Scale:</span>
+          <span id="hud-zoom" class="font-mono text-slate-300">100%</span>
+        </div>
+        <div class="text-slate-500 hidden sm:inline">
+          <i class="fa-solid fa-circle-info"></i> Drag graph to pan. Scroll to zoom. Drag red vertical boundary lines!
+        </div>
+      </div>
+
+      <!-- Help banner (Overlay toggleable) -->
+      <div id="help-modal" class="hidden absolute inset-0 z-20 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-6">
+        <div class="bg-white w-full max-w-lg rounded-2xl p-6 shadow-2xl relative border border-slate-100 max-h-[85vh] overflow-y-auto">
+          <button id="btn-close-help" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 text-lg">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+          
+          <h3 class="text-xl font-bold text-slate-900 mb-3 flex items-center gap-2">
+            <i class="fa-solid fa-circle-question text-indigo-600"></i> Interactive Guide
+          </h3>
+          
+          <div class="space-y-4 text-sm text-slate-600 leading-relaxed">
+            <p>Welcome to the <strong>Integral Explorer</strong>! This interactive sandbox simplifies calculus. Here’s what you can do:</p>
+            
+            <div class="grid grid-cols-1 gap-3">
+              <div class="flex gap-3 items-start">
+                <div class="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">1</div>
+                <div>
+                  <h4 class="font-semibold text-slate-800">Dynamic Graph Manipulation</h4>
+                  <p>Left-click and <strong>drag</strong> empty parts of the graph to pan. Use your <strong>mouse wheel</strong> (or pinch on trackpads) to zoom in and out dynamically.</p>
+                </div>
+              </div>
+
+              <div class="flex gap-3 items-start">
+                <div class="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">2</div>
+                <div>
+                  <h4 class="font-semibold text-slate-800">Interactive Bounds (a & b)</h4>
+                  <p>Hover near the red vertical boundary lines on the graph representing limits of integration <span class="font-mono">a</span> and <span class="font-mono">b</span>. Drag them left/right to instantly change boundaries and recalculate live!</p>
+                </div>
+              </div>
+
+              <div class="flex gap-3 items-start">
+                <div class="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">3</div>
+                <div>
+                  <h4 class="font-semibold text-slate-800">Change Functions On-the-Fly</h4>
+                  <p>Use math expression styles in the input box like: <span class="font-mono text-indigo-600 font-bold">x^2 - x</span>, <span class="font-mono text-indigo-600 font-bold">sin(x)</span>, <span class="font-mono text-indigo-600 font-bold">exp(-x/2)</span>, or <span class="font-mono text-indigo-600 font-bold">3*cos(x) + 1</span>.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-3.5 bg-indigo-50 rounded-xl text-indigo-950 text-xs">
+              <p class="font-bold mb-1">What are Riemann Sums?</p>
+              Riemann integration estimates the exact area under a curve by slicing it into standard rectangles or trapezoids. Increasing <span class="font-mono">n</span> brings the estimate closer to the absolute exact value. Try switching between Left/Right/Midpoint methods and watching the yellow/blue areas adjust!
+            </div>
+          </div>
+
+          <div class="mt-6 flex justify-end">
+            <button id="btn-close-help-confirm" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold transition">
+              Let's Start!
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- The Core Canvas rendering engine -->
+      <canvas id="graph-canvas" class="grow w-full h-full cursor-crosshair select-none"></canvas>
+
+      <!-- Bottom Status Bar -->
+      <div class="bg-slate-950 border-t border-slate-800 px-6 py-2 shrink-0 flex flex-wrap justify-between items-center text-xs text-slate-400 gap-y-2">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span>Grapher Engine Active</span>
+        </div>
+        <div class="flex gap-4">
+          <span>Formula Parser: <strong class="text-slate-200">math.js v11.8.0</strong></span>
+          <span class="hidden sm:inline">|</span>
+          <span class="hidden sm:inline">Engine: <strong class="text-slate-200">HTML5 Canvas</strong></span>
+        </div>
+      </div>
+    </main>
+
+  </div>
+
+  <script>
+    // --- Application State Management ---
+    const state = {
+      // User inputs
+      fxRaw: "x * sin(x) + 2",
+      fxParsed: null,
+      a: 0.0,
+      b: 6.28,
+      n: 10,
+      method: "midpoint", // left, right, midpoint, trapezoid
+
+      // Integration Results
+      exactVal: 0,
+      approxVal: 0,
+      absoluteError: 0,
+      pctError: 0,
+      deltaX: 0,
+
+      // Canvas viewport panning and scaling configurations
+      zoom: 40,             // Pixels per unit
+      offsetX: 80,          // Canvas origin X displacement in pixels from center
+      offsetY: 80,          // Canvas origin Y displacement in pixels from center
+      
+      // Interaction tracking
+      draggedBound: null,   // "a", "b" or "pan"
+      dragStartX: 0,
+      dragStartY: 0,
+      origOffsetX: 0,
+      origOffsetY: 0,
+      origA: 0,
+      origB: 0,
+      mouseInGridCoords: { x: 0, y: 0 },
+      isHoveringBound: null // "a", "b" or null
+    };
+
+    // --- DOM Elements ---
+    const elInputFx = document.getElementById('input-fx');
+    const elFxStatusIcon = document.getElementById('fx-status-icon');
+    const elFxError = document.getElementById('fx-error');
+    const elInputA = document.getElementById('input-a');
+    const elInputB = document.getElementById('input-b');
+    const elInputN = document.getElementById('input-n');
+    const elLabelNVal = document.getElementById('label-n-val');
+    
+    const elValExact = document.getElementById('val-exact');
+    const elValApprox = document.getElementById('val-approx');
+    const elValError = document.getElementById('val-error');
+    const elValPctError = document.getElementById('val-pct-error');
+    const elValDeltax = document.getElementById('val-deltax');
+    const elApproxDesc = document.getElementById('approx-desc');
+
+    const elBtnResetView = document.getElementById('btn-reset-view');
+    const elBtnHelp = document.getElementById('btn-help');
+    const elHelpModal = document.getElementById('help-modal');
+    const elBtnCloseHelp = document.getElementById('btn-close-help');
+    const elBtnCloseHelpConfirm = document.getElementById('btn-close-help-confirm');
+
+    const elHudCoords = document.getElementById('hud-coords');
+    const elHudZoom = document.getElementById('hud-zoom');
+
+    const canvas = document.getElementById('graph-canvas');
+    const ctx = canvas.getContext('2d');
+
+    // --- Initial Setup and Event Handlers ---
+    window.addEventListener('load', () => {
+      parseFunction();
+      recalculate();
+      initCanvasInteraction();
+      updateMethodUI();
+      resizeCanvas();
+      centerGraphOnRange();
+      draw();
+    });
+
+    window.addEventListener('resize', () => {
+      resizeCanvas();
+      draw();
+    });
+
+    // Handle Help modal
+    elBtnHelp.addEventListener('click', () => elHelpModal.classList.remove('hidden'));
+    const hideHelp = () => elHelpModal.classList.add('hidden');
+    elBtnCloseHelp.addEventListener('click', hideHelp);
+    elBtnCloseHelpConfirm.addEventListener('click', hideHelp);
+
+    // Reset view
+    elBtnResetView.addEventListener('click', () => {
+      centerGraphOnRange();
+      draw();
+    });
+
+    // Method selection triggers
+    document.querySelectorAll('.btn-method').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const method = e.currentTarget.getAttribute('data-method');
+        state.method = method;
+        updateMethodUI();
+        recalculate();
+        draw();
+      });
+    });
+
+    // Inputs trigger calculation & draw
+    elInputFx.addEventListener('input', () => {
+      state.fxRaw = elInputFx.value;
+      if (parseFunction()) {
+        recalculate();
+        draw();
+      }
+    });
+
+    elInputA.addEventListener('input', () => {
+      const parsed = parseFloat(elInputA.value);
+      if (!isNaN(parsed)) {
+        state.a = parsed;
+        recalculate();
+        draw();
+      }
+    });
+
+    elInputB.addEventListener('input', () => {
+      const parsed = parseFloat(elInputB.value);
+      if (!isNaN(parsed)) {
+        state.b = parsed;
+        recalculate();
+        draw();
+      }
+    });
+
+    elInputN.addEventListener('input', () => {
+      state.n = parseInt(elInputN.value);
+      elLabelNVal.textContent = state.n;
+      recalculate();
+      draw();
+    });
+
+    // --- Parsing math.js ---
+    function parseFunction() {
+      try {
+        const parsed = math.parse(state.fxRaw);
+        // Test compile and evaluate at x=1
+        const compiled = parsed.compile();
+        compiled.evaluate({ x: 1 });
+        
+        state.fxParsed = compiled;
+        elFxError.classList.add('hidden');
+        elInputFx.classList.remove('border-rose-500');
+        elInputFx.classList.add('border-slate-300');
+        elFxStatusIcon.className = "text-emerald-500";
+        elFxStatusIcon.innerHTML = `<i class="fa-solid fa-circle-check"></i>`;
+        return true;
+      } catch (err) {
+        elFxError.textContent = err.message;
+        elFxError.classList.remove('hidden');
+        elInputFx.classList.remove('border-slate-300');
+        elInputFx.classList.add('border-rose-500');
+        elFxStatusIcon.className = "text-rose-500";
+        elFxStatusIcon.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i>`;
+        return false;
+      }
+    }
+
+    // Safety wrapper to evaluate function
+    function evaluateFx(x) {
+      if (!state.fxParsed) return 0;
+      try {
+        const val = state.fxParsed.evaluate({ x: x });
+        if (typeof val === 'number') {
+          return isNaN(val) || !isFinite(val) ? 0 : val;
+        }
+        return 0;
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    // --- Core Mathematics Operations ---
+    function recalculate() {
+      if (!state.fxParsed) return;
+
+      const a = state.a;
+      const b = state.b;
+      const n = state.n;
+
+      // Simpson's 3/8 standard composite numeric integration for "exact" value
+      state.exactVal = integratePrecise(a, b);
+
+      // Riemann Calculations
+      const deltaX = (b - a) / n;
+      state.deltaX = deltaX;
+
+      let approx = 0;
+      if (state.method === 'left') {
+        for (let i = 0; i < n; i++) {
+          const xi = a + i * deltaX;
+          approx += evaluateFx(xi);
+        }
+        approx *= deltaX;
+      } else if (state.method === 'right') {
+        for (let i = 1; i <= n; i++) {
+          const xi = a + i * deltaX;
+          approx += evaluateFx(xi);
+        }
+        approx *= deltaX;
+      } else if (state.method === 'midpoint') {
+        for (let i = 0; i < n; i++) {
+          const xi = a + i * deltaX + (deltaX / 2);
+          approx += evaluateFx(xi);
+        }
+        approx *= deltaX;
+      } else if (state.method === 'trapezoid') {
+        for (let i = 0; i < n; i++) {
+          const x0 = a + i * deltaX;
+          const x1 = x0 + deltaX;
+          approx += (evaluateFx(x0) + evaluateFx(x1)) / 2;
+        }
+        approx *= deltaX;
+      }
+
+      state.approxVal = approx;
+      state.absoluteError = Math.abs(state.exactVal - state.approxVal);
+
+      if (Math.abs(state.exactVal) > 1e-9) {
+        state.pctError = (state.absoluteError / Math.abs(state.exactVal)) * 100;
+      } else {
+        state.pctError = state.absoluteError * 100; // Fallback if exact is 0
+      }
+
+      // Update HUD Values
+      elValExact.textContent = state.exactVal.toFixed(5);
+      elValApprox.textContent = state.approxVal.toFixed(5);
+      elValError.textContent = state.absoluteError.toFixed(5);
+      elValPctError.textContent = (state.pctError > 999.9) ? " >999%" : `${state.pctError.toFixed(2)}%`;
+      elValDeltax.textContent = state.deltaX.toFixed(5);
+
+      // Format description block
+      let methodLabel = "Midpoint Sum";
+      if (state.method === 'left') methodLabel = "Left Riemann Sum";
+      if (state.method === 'right') methodLabel = "Right Riemann Sum";
+      if (state.method === 'trapezoid') methodLabel = "Trapezoidal Rule";
+      elApproxDesc.innerHTML = `<i class="fa-solid fa-shapes"></i> ${methodLabel}`;
+    }
+
+    // High accuracy simulation of definite integration
+    function integratePrecise(a, b) {
+      const steps = 6000; // Highly subdivided Simpson integration
+      const h = (b - a) / steps;
+      if (h === 0) return 0;
+      
+      let sum = evaluateFx(a) + evaluateFx(b);
+      for (let i = 1; i < steps; i++) {
+        const x = a + i * h;
+        if (i % 3 === 0) {
+          sum += 2 * evaluateFx(x);
+        } else {
+          sum += 3 * evaluateFx(x);
+        }
+      }
+      return (3 * h / 8) * sum;
+    }
+
+    // --- UI Presentation ---
+    function updateMethodUI() {
+      document.querySelectorAll('.btn-method').forEach(btn => {
+        const m = btn.getAttribute('data-method');
+        if (m === state.method) {
+          btn.className = "btn-method py-2 px-3 text-xs font-medium rounded-lg border transition text-center flex flex-col items-center gap-1 bg-indigo-600 border-indigo-600 text-white shadow-sm";
+        } else {
+          btn.className = "btn-method py-2 px-3 text-xs font-medium rounded-lg border transition text-center flex flex-col items-center gap-1 bg-white hover:bg-slate-50 border-slate-200 text-slate-700";
+        }
+      });
+    }
+
+    // --- Graphics Rendering & Canvas Coordinates System ---
+    function resizeCanvas() {
+      // Fit to container dimensions
+      canvas.width = canvas.parentElement.clientWidth;
+      canvas.height = canvas.parentElement.clientHeight;
+    }
+
+    // Graph viewport coordinates to screen-pixel coordinates
+    function toScreenX(gridX) {
+      const originX = canvas.width / 2 + state.offsetX;
+      return originX + gridX * state.zoom;
+    }
+
+    function toScreenY(gridY) {
+      const originY = canvas.height / 2 + state.offsetY;
+      return originY - gridY * state.zoom; // invert Y for standard Cartesian
+    }
+
+    // Screen pixel coordinates to graph coordinates
+    function toGridX(screenX) {
+      const originX = canvas.width / 2 + state.offsetX;
+      return (screenX - originX) / state.zoom;
+    }
+
+    function toGridY(screenY) {
+      const originY = canvas.height / 2 + state.offsetY;
+      return (originY - screenY) / state.zoom;
+    }
+
+    // Focus viewport precisely over bounds [a, b]
+    function centerGraphOnRange() {
+      const midX = (state.a + state.b) / 2;
+      
+      // Calculate responsive zoom factor
+      const rangeX = Math.abs(state.b - state.a);
+      const spanX = rangeX > 0 ? rangeX : 4;
+      
+      state.zoom = Math.max(15, Math.min(180, (canvas.width * 0.5) / spanX));
+      
+      state.offsetX = -midX * state.zoom;
+      state.offsetY = 0; // standard vertical alignment
+      elHudZoom.textContent = `${Math.round((state.zoom / 40) * 100)}%`;
+    }
+
+    // --- Drawing Routines ---
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const minX = toGridX(0);
+      const maxX = toGridX(canvas.width);
+      const minY = toGridY(canvas.height);
+      const maxY = toGridY(0);
+
+      drawGrid(minX, maxX, minY, maxY);
+      drawExactArea();
+      drawRiemannApproximation();
+      drawFunctionCurve(minX, maxX);
+      drawInteractiveBounds();
+    }
+
+    // Complex high-fidelity grid system mimicking math graph paper
+    function drawGrid(minX, maxX, minY, maxY) {
+      // Dynamic grid division calculations based on zoom index
+      let step = 1;
+      if (state.zoom < 15) step = 10;
+      else if (state.zoom < 35) step = 5;
+      else if (state.zoom < 80) step = 1;
+      else if (state.zoom < 180) step = 0.5;
+      else step = 0.1;
+
+      // Minor and Major helper gridlines
+      ctx.lineWidth = 1;
+      
+      const startGridX = Math.floor(minX / step) * step;
+      const endGridX = Math.ceil(maxX / step) * step;
+      const startGridY = Math.floor(minY / step) * step;
+      const endGridY = Math.ceil(maxY / step) * step;
+
+      // Draw Grid Lines
+      for (let x = startGridX; x <= endGridX; x += step) {
+        ctx.strokeStyle = (Math.abs(x) < 1e-6) ? '#475569' : '#1e293b';
+        ctx.lineWidth = (Math.abs(x) < 1e-6) ? 2.5 : 0.8;
+        
+        ctx.beginPath();
+        ctx.moveTo(toScreenX(x), 0);
+        ctx.lineTo(toScreenX(x), canvas.height);
+        ctx.stroke();
+
+        // X labels along bottom line or zero line
+        if (Math.abs(x) > 1e-6 && state.zoom > 18) {
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '10px monospace';
+          ctx.textAlign = 'center';
+          let labelY = toScreenY(0) + 15;
+          if (labelY < 15) labelY = 15;
+          if (labelY > canvas.height - 15) labelY = canvas.height - 15;
+          ctx.fillText(x.toFixed(x % 1 === 0 ? 0 : 1), toScreenX(x), labelY);
+        }
+      }
+
+      for (let y = startGridY; y <= endGridY; y += step) {
+        ctx.strokeStyle = (Math.abs(y) < 1e-6) ? '#475569' : '#1e293b';
+        ctx.lineWidth = (Math.abs(y) < 1e-6) ? 2.5 : 0.8;
+
+        ctx.beginPath();
+        ctx.moveTo(0, toScreenY(y));
+        ctx.lineTo(canvas.width, toScreenY(y));
+        ctx.stroke();
+
+        // Y Labels along left side or zero line
+        if (Math.abs(y) > 1e-6 && state.zoom > 18) {
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '10px monospace';
+          ctx.textAlign = 'right';
+          let labelX = toScreenX(0) - 8;
+          if (labelX < 12) labelX = 12;
+          if (labelX > canvas.width - 12) labelX = canvas.width - 12;
+          ctx.fillText(y.toFixed(y % 1 === 0 ? 0 : 1), labelX, toScreenY(y) + 4);
+        }
+      }
+
+      // Draw origin circle label
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText("0", toScreenX(0) - 8, toScreenY(0) + 14);
+    }
+
+    // Plot continuous exact analytical shaded area
+    function drawExactArea() {
+      const a = state.a;
+      const b = state.b;
+      if (a === b) return;
+
+      const pxPerStep = 1.5; // Smooth sub-pixel precision rendering
+      const screenLeft = toScreenX(Math.min(a, b));
+      const screenRight = toScreenX(Math.max(a, b));
+      
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.08)'; // ultra subtle green backdrop
+      ctx.beginPath();
+      ctx.moveTo(screenLeft, toScreenY(0));
+
+      for (let sx = screenLeft; sx <= screenRight; sx += pxPerStep) {
+        const gx = toGridX(sx);
+        const gy = evaluateFx(gx);
+        ctx.lineTo(sx, toScreenY(gy));
+      }
+      ctx.lineTo(screenRight, toScreenY(0));
+      ctx.closePath();
+      ctx.fill();
+
+      // Top exact boundary line dashed decoration
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.45)';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      for (let sx = screenLeft; sx <= screenRight; sx += pxPerStep) {
+        const gx = toGridX(sx);
+        const gy = evaluateFx(gx);
+        if (sx === screenLeft) {
+          ctx.moveTo(sx, toScreenY(gy));
+        } else {
+          ctx.lineTo(sx, toScreenY(gy));
+        }
+      }
+      ctx.stroke();
+      ctx.setLineDash([]); // clear dash formatting
+    }
+
+    // Core Drawer of dynamic mathematical partitions
+    function drawRiemannApproximation() {
+      const a = state.a;
+      const b = state.b;
+      const n = state.n;
+      const deltaX = state.deltaX;
+
+      if (a === b) return;
+
+      ctx.fillStyle = 'rgba(99, 102, 241, 0.35)'; // translucent Indigo
+      ctx.strokeStyle = 'rgba(99, 102, 241, 0.7)'; // solid outline
+      ctx.lineWidth = 1.5;
+
+      for (let i = 0; i < n; i++) {
+        const xLeft = a + i * deltaX;
+        const xRight = xLeft + deltaX;
+        
+        let yVisual = 0;
+
+        if (state.method === 'left') {
+          yVisual = evaluateFx(xLeft);
+          drawRiemannBar(xLeft, xRight, yVisual);
+        } else if (state.method === 'right') {
+          yVisual = evaluateFx(xRight);
+          drawRiemannBar(xLeft, xRight, yVisual);
+        } else if (state.method === 'midpoint') {
+          const xMid = xLeft + deltaX / 2;
+          yVisual = evaluateFx(xMid);
+          drawRiemannBar(xLeft, xRight, yVisual);
+          
+          // Draw midpoint target dot indicator
+          ctx.fillStyle = '#fbbf24';
+          ctx.beginPath();
+          ctx.arc(toScreenX(xMid), toScreenY(yVisual), 3, 0, 2 * Math.PI);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(99, 102, 241, 0.35)';
+        } else if (state.method === 'trapezoid') {
+          const y0 = evaluateFx(xLeft);
+          const y1 = evaluateFx(xRight);
+          drawRiemannTrapezoid(xLeft, xRight, y0, y1);
+        }
+      }
+    }
+
+    function drawRiemannBar(xLeft, xRight, height) {
+      const x0 = toScreenX(xLeft);
+      const x1 = toScreenX(xRight);
+      const y0 = toScreenY(height);
+      const yBaseline = toScreenY(0);
+
+      ctx.beginPath();
+      ctx.rect(x0, Math.min(y0, yBaseline), x1 - x0, Math.abs(yBaseline - y0));
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    function drawRiemannTrapezoid(xLeft, xRight, y0, y1) {
+      const s_x0 = toScreenX(xLeft);
+      const s_x1 = toScreenX(xRight);
+      const s_y0 = toScreenY(y0);
+      const s_y1 = toScreenY(y1);
+      const s_base = toScreenY(0);
+
+      ctx.beginPath();
+      ctx.moveTo(s_x0, s_base);
+      ctx.lineTo(s_x0, s_y0);
+      ctx.lineTo(s_x1, s_y1);
+      ctx.lineTo(s_x1, s_base);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Plot continuous curve of main function f(x)
+    function drawFunctionCurve(minX, maxX) {
+      if (!state.fxParsed) return;
+
+      ctx.strokeStyle = '#6366f1'; // Beautiful modern Indigo
+      ctx.lineWidth = 3.5;
+      ctx.shadowColor = 'rgba(99, 102, 241, 0.4)';
+      ctx.shadowBlur = 8;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      ctx.beginPath();
+      
+      let isFirst = true;
+      const stepPixels = 2; // Increments to calculate to avoid performance bottleneck
+
+      for (let sx = 0; sx <= canvas.width; sx += stepPixels) {
+        const gx = toGridX(sx);
+        const gy = evaluateFx(gx);
+
+        const sy = toScreenY(gy);
+
+        // Sanity check coordinates to prevent canvas drawing out of bounds crash
+        if (!isNaN(sy) && isFinite(sy) && Math.abs(sy) < 50000) {
+          if (isFirst) {
+            ctx.moveTo(sx, sy);
+            isFirst = false;
+          } else {
+            ctx.lineTo(sx, sy);
+          }
+        }
+      }
+      ctx.stroke();
+      ctx.shadowBlur = 0; // reset glow effect
+    }
+
+    // Dynamic Render of handles interactive bounds
+    function drawInteractiveBounds() {
+      const drawLine = (val, color, isHovered, label) => {
+        const screenX = toScreenX(val);
+        
+        // Solid line
+        ctx.strokeStyle = color;
+        ctx.lineWidth = isHovered ? 3.5 : 2;
+        ctx.beginPath();
+        ctx.moveTo(screenX, 0);
+        ctx.lineTo(screenX, canvas.height);
+        ctx.stroke();
+
+        // Circle Slider Handle Top & Bottom
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(screenX, 40, 7, 0, 2 * Math.PI);
+        ctx.arc(screenX, canvas.height - 40, 7, 0, 2 * Math.PI);
+        ctx.fill();
+
+        // Label box HUD
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(screenX - 25, 15, 50, 18, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 10px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${label}=${val.toFixed(2)}`, screenX, 27);
+      };
+
+      // Draw standard handle representations
+      const isAHover = state.isHoveringBound === 'a';
+      const isBHover = state.isHoveringBound === 'b';
+
+      drawLine(state.a, '#ef4444', isAHover, 'a');
+      drawLine(state.b, '#f43f5e', isBHover, 'b');
+    }
+
+    // --- Interactive Graph Event Listeners (Mouse & Touch) ---
+    function initCanvasInteraction() {
+      // Coordinate tracking helper
+      const updateMouseCoords = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.clientX || (e.touches && e.touches[0].clientX);
+        const clientY = e.clientY || (e.touches && e.touches[0].clientY);
+        
+        if (clientX === undefined || clientY === undefined) return;
+
+        const screenX = clientX - rect.left;
+        const screenY = clientY - rect.top;
+
+        state.mouseInGridCoords.x = toGridX(screenX);
+        state.mouseInGridCoords.y = toGridY(screenY);
+
+        elHudCoords.textContent = `x: ${state.mouseInGridCoords.x.toFixed(2)}, y: ${state.mouseInGridCoords.y.toFixed(2)}`;
+        
+        // Detect hovering over bounds a or b
+        const threshold = 12 / state.zoom; // 12 pixel distance tolerance
+        const distA = Math.abs(state.mouseInGridCoords.x - state.a);
+        const distB = Math.abs(state.mouseInGridCoords.x - state.b);
+
+        let lastHover = state.isHoveringBound;
+        if (distA < threshold && distA < distB) {
+          state.isHoveringBound = 'a';
+          canvas.style.cursor = 'ew-resize';
+        } else if (distB < threshold) {
+          state.isHoveringBound = 'b';
+          canvas.style.cursor = 'ew-resize';
+        } else {
+          state.isHoveringBound = null;
+          canvas.style.cursor = 'crosshair';
+        }
+
+        if (lastHover !== state.isHoveringBound) {
+          draw();
+        }
+      };
+
+      // Mouse Move Event Listener
+      canvas.addEventListener('mousemove', (e) => {
+        updateMouseCoords(e);
+
+        if (!state.draggedBound) return;
+
+        const rect = canvas.getBoundingClientRect();
+        const screenX = e.clientX - rect.left;
+        const screenY = e.clientY - rect.top;
+
+        if (state.draggedBound === 'pan') {
+          // Pan graph coordinates
+          state.offsetX = state.origOffsetX + (screenX - state.dragStartX);
+          state.offsetY = state.origOffsetY + (screenY - state.dragStartY);
+          draw();
+        } else if (state.draggedBound === 'a') {
+          // Adjust bound a
+          const dx = (screenX - state.dragStartX) / state.zoom;
+          state.a = parseFloat((state.origA + dx).toFixed(2));
+          elInputA.value = state.a;
+          recalculate();
+          draw();
+        } else if (state.draggedBound === 'b') {
+          // Adjust bound b
+          const dx = (screenX - state.dragStartX) / state.zoom;
+          state.b = parseFloat((state.origB + dx).toFixed(2));
+          elInputB.value = state.b;
+          recalculate();
+          draw();
+        }
+      });
+
+      // Mouse Down Event Listener
+      canvas.addEventListener('mousedown', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const screenX = e.clientX - rect.left;
+        const screenY = e.clientY - rect.top;
+
+        state.dragStartX = screenX;
+        state.dragStartY = screenY;
+        state.origOffsetX = state.offsetX;
+        state.origOffsetY = state.offsetY;
+        state.origA = state.a;
+        state.origB = state.b;
+
+        // Determine if mouse starts clicking boundary handle or panning grid
+        const threshold = 12 / state.zoom;
+        const mouseXGrid = toGridX(screenX);
+        const distA = Math.abs(mouseXGrid - state.a);
+        const distB = Math.abs(mouseXGrid - state.b);
+
+        if (distA < threshold && distA < distB) {
+          state.draggedBound = 'a';
+        } else if (distB < threshold) {
+          state.draggedBound = 'b';
+        } else {
+          state.draggedBound = 'pan';
+          canvas.style.cursor = 'grabbing';
+        }
+      });
+
+      // Mouse Up / Leave Interaction Reset
+      const endDrag = () => {
+        state.draggedBound = null;
+        canvas.style.cursor = state.isHoveringBound ? 'ew-resize' : 'crosshair';
+        draw();
+      };
+
+      canvas.addEventListener('mouseup', endDrag);
+      canvas.addEventListener('mouseleave', endDrag);
+
+      // Support zoom via Mouse Wheel
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        
+        // Find grid coordinates of mouse before zoom, to keep zoom focused on cursor
+        const mouseGridX = state.mouseInGridCoords.x;
+        const mouseGridY = state.mouseInGridCoords.y;
+
+        // Scroll direction factor
+        const factor = e.deltaY < 0 ? 1.15 : 0.85;
+        const newZoom = Math.max(8, Math.min(600, state.zoom * factor));
+        
+        // Recalculate offsets to lock zoom centered on current mouse coordinates
+        const rect = canvas.getBoundingClientRect();
+        const screenX = e.clientX - rect.left;
+        const screenY = e.clientY - rect.top;
+
+        state.zoom = newZoom;
+        state.offsetX = (screenX - canvas.width/2) - mouseGridX * state.zoom;
+        state.offsetY = (canvas.height/2 - screenY) - mouseGridY * state.zoom;
+
+        elHudZoom.textContent = `${Math.round((state.zoom / 40) * 100)}%`;
+        draw();
+      });
+
+      // --- Mobile Touch Screen Gestures Support ---
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          const rect = canvas.getBoundingClientRect();
+          const screenX = e.touches[0].clientX - rect.left;
+          const screenY = e.touches[0].clientY - rect.top;
+
+          state.dragStartX = screenX;
+          state.dragStartY = screenY;
+          state.origOffsetX = state.offsetX;
+          state.origOffsetY = state.offsetY;
+          state.origA = state.a;
+          state.origB = state.b;
+
+          const mouseXGrid = toGridX(screenX);
+          const distA = Math.abs(mouseXGrid - state.a);
+          const distB = Math.abs(mouseXGrid - state.b);
+          const threshold = 18 / state.zoom; // wider tap threshold on touch screens
+
+          if (distA < threshold && distA < distB) {
+            state.draggedBound = 'a';
+          } else if (distB < threshold) {
+            state.draggedBound = 'b';
+          } else {
+            state.draggedBound = 'pan';
+          }
+        }
+      });
+
+      canvas.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1 && state.draggedBound) {
+          e.preventDefault();
+          const rect = canvas.getBoundingClientRect();
+          const screenX = e.touches[0].clientX - rect.left;
+          const screenY = e.touches[0].clientY - rect.top;
+
+          if (state.draggedBound === 'pan') {
+            state.offsetX = state.origOffsetX + (screenX - state.dragStartX);
+            state.offsetY = state.origOffsetY + (screenY - state.dragStartY);
+            draw();
+          } else if (state.draggedBound === 'a') {
+            const dx = (screenX - state.dragStartX) / state.zoom;
+            state.a = parseFloat((state.origA + dx).toFixed(2));
+            elInputA.value = state.a;
+            recalculate();
+            draw();
+          } else if (state.draggedBound === 'b') {
+            const dx = (screenX - state.dragStartX) / state.zoom;
+            state.b = parseFloat((state.origB + dx).toFixed(2));
+            elInputB.value = state.b;
+            recalculate();
+            draw();
+          }
+        }
+      });
+
+      canvas.addEventListener('touchend', endDrag);
+    }
+  </script>
+</body>
+</html>
