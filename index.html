@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Integration & Riemann Calculator</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Math.js for robust mathematical expression parsing & evaluation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.js"></script>
+    <style>
+        /* Custom trackbar styling */
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            transition: transform 0.1s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+        canvas {
+            cursor: grab;
+        }
+        canvas:active {
+            cursor: grabbing;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-full flex flex-col overflow-hidden font-sans">
+
+    <!-- Header -->
+    <header class="border-b border-slate-800 bg-slate-900 px-6 py-4 flex flex-shrink-0 justify-between items-center z-10">
+        <div class="flex items-center space-x-3">
+            <div class="bg-blue-600 text-white p-2 rounded-lg shadow-lg">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+                    Integral Visualizer
+                    <span class="text-xs font-normal px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30">Active Calculus</span>
+                </h1>
+                <p class="text-xs text-slate-400">Interactive integration & Riemann sum calculator</p>
+            </div>
+        </div>
+        
+        <div class="flex items-center gap-3">
+            <span class="text-xs text-slate-500 hidden sm:inline">Try dragging boundaries <b>a</b> and <b>b</b> on the graph!</span>
+            <button id="resetViewBtn" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded-md border border-slate-700 transition flex items-center gap-1">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 4.89M9 11H4v5" /></svg>
+                Reset View
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 flex flex-col md:flex-row overflow-hidden">
+        
+        <!-- Sidebar Controls -->
+        <section class="w-full md:w-[420px] bg-slate-900 border-r border-slate-800 flex flex-col overflow-y-auto p-5 space-y-5 flex-shrink-0">
+            
+            <!-- Quick Presets -->
+            <div>
+                <h2 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Preset Functions</h2>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="loadPreset('sin(x)', -2, 6)" class="px-2 py-1.5 text-left text-xs bg-slate-850 hover:bg-slate-800 border border-slate-800 rounded-md transition text-slate-300 hover:text-white flex items-center justify-between">
+                        <span>Wave: <code class="text-blue-400">sin(x)</code></span>
+                        <span class="text-[10px] text-slate-500">Trig</span>
+                    </button>
+                    <button onclick="loadPreset('x^3 - 3*x', -2.2, 2.2)" class="px-2 py-1.5 text-left text-xs bg-slate-850 hover:bg-slate-800 border border-slate-800 rounded-md transition text-slate-300 hover:text-white flex items-center justify-between">
+                        <span>Cubic polynomial</span>
+                        <span class="text-[10px] text-slate-500">Poly</span>
+                    </button>
+                    <button onclick="loadPreset('3 * exp(-x^2)', -2, 2)" class="px-2 py-1.5 text-left text-xs bg-slate-850 hover:bg-slate-800 border border-slate-800 rounded-md transition text-slate-300 hover:text-white flex items-center justify-between">
+                        <span>Gaussian Bell</span>
+                        <span class="text-[10px] text-slate-500">Exp</span>
+                    </button>
+                    <button onclick="loadPreset('1/x', 0.5, 4)" class="px-2 py-1.5 text-left text-xs bg-slate-850 hover:bg-slate-800 border border-slate-800 rounded-md transition text-slate-300 hover:text-white flex items-center justify-between">
+                        <span>Hyperbolic: <code class="text-blue-400">1/x</code></span>
+                        <span class="text-[10px] text-slate-500">Log</span>
+                    </button>
+                </div>
+            </div>
+
+            <hr class="border-slate-800" />
+
+            <!-- Mathematical Definition -->
+            <div class="space-y-3">
+                <h2 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Function & Bounds</h2>
+                
+                <!-- Function f(x) Input -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1 flex justify-between">
+                        <span>Function f(x)</span>
+                        <span id="mathError" class="text-red-400 font-normal hidden animate-pulse">Invalid Syntax</span>
+                    </label>
+                    <div class="relative">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 font-serif italic text-sm">f(x) =</span>
+                        <input type="text" id="funcInput" value="x^2 - 2" class="w-full bg-slate-950 border border-slate-800 hover:border-slate-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-lg pl-14 pr-3 py-2 text-white font-mono text-sm transition outline-none">
+                    </div>
+                </div>
+
+                <!-- Limits dynamic control inputs -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Lower limit (a)</label>
+                        <input type="number" id="limitAInput" step="0.1" value="-1.0" class="w-full bg-slate-950 border border-slate-800 focus:border-blue-500 rounded-lg px-3 py-1.5 text-white font-mono text-sm transition outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Upper limit (b)</label>
+                        <input type="number" id="limitBInput" step="0.1" value="2.0" class="w-full bg-slate-950 border border-slate-800 focus:border-blue-500 rounded-lg px-3 py-1.5 text-white font-mono text-sm transition outline-none">
+                    </div>
+                </div>
+            </div>
+
+            <hr class="border-slate-800" />
+
+            <!-- Integration Approximation Controls -->
+            <div class="space-y-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Riemann Sum Overlay</h2>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="enableRiemann" checked class="sr-only peer">
+                        <div class="w-8 h-4.5 bg-slate-850 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-slate-400 after:border-slate-300 after:border after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:bg-blue-600 peer-checked:after:bg-white peer-checked:after:border-white"></div>
+                    </label>
+                </div>
+
+                <div id="riemannControls" class="space-y-4">
+                    <!-- Sum Type Select -->
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Approximation Type</label>
+                        <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-950 rounded-lg border border-slate-800">
+                            <button onclick="setRiemannType('left')" id="riemann_left" class="riemann-btn px-2 py-1.5 text-xs font-medium rounded transition bg-blue-600 text-white">Left Hand</button>
+                            <button onclick="setRiemannType('right')" id="riemann_right" class="riemann-btn px-2 py-1.5 text-xs font-medium rounded transition text-slate-400 hover:text-white">Right Hand</button>
+                            <button onclick="setRiemannType('midpoint')" id="riemann_midpoint" class="riemann-btn px-2 py-1.5 text-xs font-medium rounded transition text-slate-400 hover:text-white">Midpoint</button>
+                            <button onclick="setRiemannType('trapezoid')" id="riemann_trapezoid" class="riemann-btn px-2 py-1.5 text-xs font-medium rounded transition text-slate-400 hover:text-white">Trapezoid</button>
+                        </div>
+                    </div>
+
+                    <!-- Partitions Slider (N) -->
+                    <div>
+                        <div class="flex justify-between text-xs font-medium text-slate-400 mb-1">
+                            <span>Partitions (n)</span>
+                            <span id="partitionVal" class="text-blue-400 font-mono font-semibold">12</span>
+                        </div>
+                        <input type="range" id="partitionsRange" min="2" max="100" value="12" class="w-full h-1.5 bg-slate-950 rounded-lg appearance-none cursor-pointer">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Calculated Outputs Display Card -->
+            <div class="mt-auto pt-4 border-t border-slate-800">
+                <div class="bg-slate-950 rounded-xl p-4 border border-slate-850 shadow-inner space-y-3.5">
+                    <div>
+                        <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                            <span class="flex items-center gap-1.5 font-medium">
+                                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500/80 inline-block"></span>
+                                Definite Integral (Exact)
+                            </span>
+                            <span class="text-[10px] text-slate-500">Calculated via Simpson</span>
+                        </div>
+                        <div class="text-2xl font-mono font-bold text-emerald-400" id="exactValueDisplay">
+                            0.00000
+                        </div>
+                    </div>
+
+                    <div id="approxValWrapper" class="pt-2 border-t border-slate-900">
+                        <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                            <span class="flex items-center gap-1.5 font-medium">
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-500/80 inline-block"></span>
+                                Riemann Approximation
+                            </span>
+                            <span class="text-[10px] text-slate-500" id="approxLabel">Left Sum</span>
+                        </div>
+                        <div class="text-2xl font-mono font-bold text-amber-400" id="approxValueDisplay">
+                            0.00000
+                        </div>
+                        <div class="text-[11px] text-slate-500 mt-1 flex justify-between">
+                            <span>Absolute Error:</span>
+                            <span id="errorVal" class="font-mono text-slate-400">0.000</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+        </section>
+
+        <!-- Canvas Area / Plot -->
+        <section class="flex-1 relative bg-slate-950 flex flex-col select-none">
+            
+            <!-- Floating Graph Instructions -->
+            <div class="absolute top-4 left-4 z-10 pointer-events-none flex flex-col gap-1.5 bg-slate-900/90 backdrop-blur border border-slate-800 rounded-lg p-3 text-xs max-w-sm">
+                <div class="flex items-center gap-2 text-slate-200 font-medium">
+                    <svg class="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    Interactive Navigation
+                </div>
+                <ul class="space-y-1 text-slate-400">
+                    <li>• Drag grid empty space to <strong>pan</strong> coordinates</li>
+                    <li>• Use mouse wheel to <strong>zoom</strong></li>
+                    <li>• Hover boundaries <span class="text-emerald-400 font-semibold font-mono">a</span> or <span class="text-emerald-400 font-semibold font-mono">b</span> and drag to adjust limits</li>
+                </ul>
+            </div>
+
+            <!-- Canvas Container -->
+            <div class="flex-1 w-full h-full relative" id="canvasContainer">
+                <canvas id="graphCanvas" class="absolute inset-0 w-full h-full block"></canvas>
+            </div>
+
+            <!-- Zoom/Utility Controls Over Graph -->
+            <div class="absolute bottom-6 right-6 z-10 flex flex-col gap-1.5 bg-slate-900 border border-slate-800 p-1.5 rounded-lg shadow-xl">
+                <button id="zoomInBtn" title="Zoom In" class="w-9 h-9 flex items-center justify-center bg-slate-800 hover:bg-slate-700 rounded-md text-white transition active:scale-95">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" /></svg>
+                </button>
+                <button id="zoomOutBtn" title="Zoom Out" class="w-9 h-9 flex items-center justify-center bg-slate-800 hover:bg-slate-700 rounded-md text-white transition active:scale-95">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M20 12H4" /></svg>
+                </button>
+                <div class="h-px bg-slate-800 mx-1 my-0.5"></div>
+                <button id="centerViewBtn" title="Center on origin" class="w-9 h-9 flex items-center justify-center bg-slate-800 hover:bg-slate-700 rounded-md text-white transition active:scale-95">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Interactive script implementation -->
+    <script>
+        // DOM Elements
+        const canvas = document.getElementById('graphCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('canvasContainer');
+        const funcInput = document.getElementById('funcInput');
+        const mathError = document.getElementById('mathError');
+        const limitAInput = document.getElementById('limitAInput');
+        const limitBInput = document.getElementById('limitBInput');
+        const enableRiemann = document.getElementById('enableRiemann');
+        const riemannControls = document.getElementById('riemannControls');
+        const partitionsRange = document.getElementById('partitionsRange');
+        const partitionVal = document.getElementById('partitionVal');
+        const exactValueDisplay = document.getElementById('exactValueDisplay');
+        const approxValWrapper = document.getElementById('approxValWrapper');
+        const approxValueDisplay = document.getElementById('approxValueDisplay');
+        const approxLabel = document.getElementById('approxLabel');
+        const errorVal = document.getElementById('errorVal');
+        
+        // Buttons
+        const zoomInBtn = document.getElementById('zoomInBtn');
+        const zoomOutBtn = document.getElementById('zoomOutBtn');
+        const centerViewBtn = document.getElementById('centerViewBtn');
+        const resetViewBtn = document.getElementById('resetViewBtn');
+
+        // State variables
+        let compiledFunction = null;
+        let limitA = -1.0;
+        let limitB = 2.0;
+        let partitions = 12;
+        let riemannType = 'left'; // left, right, midpoint, trapezoid
+
+        // Coordinate space state
+        let zoom = 40; // Pixels per unit
+        let originX = 0; // X position of origin in screen pixels
+        let originY = 0; // Y position of origin in screen pixels
+        let isDragging = false;
+        let lastMouseX = 0;
+        let lastMouseY = 0;
+
+        // Interactive dragging of limits a and b
+        let draggingLimit = null; // 'a', 'b', or null
+        const handleGrabRadius = 15; // Hit detection radius in screen pixels
+
+        // Initialize state
+        function init() {
+            resizeCanvas();
+            centerOrigin();
+            parseAndCompile();
+            attachListeners();
+            updateDashboard();
+            draw();
+        }
+
+        // Center on coordinate system origin (0, 0)
+        function centerOrigin() {
+            originX = canvas.width / 2;
+            originY = canvas.height * 0.6; // Slightly below center so default functions sit nicely
+        }
+
+        // Handle canvas sizing properly for retina/high-DPI screens
+        function resizeCanvas() {
+            const rect = container.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+        }
+
+        // Mathematical Function Parser
+        function parseAndCompile() {
+            const val = funcInput.value.trim();
+            try {
+                // Pre-compile the string using math.js
+                compiledFunction = math.compile(val);
+                // Simple dry run to confirm x works
+                compiledFunction.evaluate({ x: 0 });
+                mathError.classList.add('hidden');
+                funcInput.classList.remove('border-red-500', 'focus:ring-red-500');
+            } catch (err) {
+                mathError.classList.remove('hidden');
+                funcInput.classList.add('border-red-500', 'focus:ring-red-500');
+                compiledFunction = null;
+            }
+        }
+
+        // Evaluate the current compiled function at x
+        function evaluateFunction(x) {
+            if (!compiledFunction) return 0;
+            try {
+                const res = compiledFunction.evaluate({ x: x });
+                if (typeof res === 'number') return res;
+                if (res && res.isComplex) return res.re; // Fallback for complex numbers
+                return 0;
+            } catch (e) {
+                return 0;
+            }
+        }
+
+        // Update calculations card in the sidebar
+        function updateDashboard() {
+            limitA = parseFloat(limitAInput.value);
+            limitB = parseFloat(limitBInput.value);
+            partitions = parseInt(partitionsRange.value);
+            partitionVal.textContent = partitions;
+
+            if (isNaN(limitA)) limitA = 0;
+            if (isNaN(limitB)) limitB = 0;
+
+            // 1. Analytical Definite Integral Approximation (Exact)
+            // Simpson's 3/8 Rule with fine-grained subdivisions for precise numerical "exact" standard
+            const exactVal = integrateSimpson(limitA, limitB, 2000);
+            exactValueDisplay.textContent = formatScientific(exactVal);
+
+            // 2. Riemann Sum calculation
+            if (enableRiemann.checked) {
+                approxValWrapper.style.opacity = '1';
+                riemannControls.style.opacity = '1';
+                riemannControls.style.pointerEvents = 'auto';
+
+                const approxVal = calculateRiemann(limitA, limitB, partitions, riemannType);
+                approxValueDisplay.textContent = formatScientific(approxVal);
+                
+                // Label formatting
+                const typeLabels = {
+                    'left': 'Left Sum (Lₙ)',
+                    'right': 'Right Sum (Rₙ)',
+                    'midpoint': 'Midpoint Sum (Mₙ)',
+                    'trapezoid': 'Trapezoidal (Tₙ)'
+                };
+                approxLabel.textContent = typeLabels[riemannType];
+
+                // Error Calculation
+                const absError = Math.abs(exactVal - approxVal);
+                errorVal.textContent = formatScientific(absError);
+            } else {
+                approxValWrapper.style.opacity = '0.3';
+                riemannControls.style.opacity = '0.4';
+                riemannControls.style.pointerEvents = 'none';
+            }
+        }
+
+        // Format scientific values nicely
+        function formatScientific(num) {
+            if (Math.abs(num) < 1e-4 && num !== 0) {
+                return num.toExponential(4);
+            }
+            if (Math.abs(num) > 1e6) {
+                return num.toExponential(4);
+            }
+            return num.toFixed(5);
+        }
+
+        // Simpson's method integration logic
+        function integrateSimpson(a, b, steps) {
+            if (steps % 2 !== 0) steps++; // Must be even
+            const h = (b - a) / steps;
+            let sum = evaluateFunction(a) + evaluateFunction(b);
+
+            for (let i = 1; i < steps; i++) {
+                const x = a + i * h;
+                sum += (i % 2 === 0 ? 2 : 4) * evaluateFunction(x);
+            }
+            return (sum * h) / 3;
+        }
+
+        // Riemann Sum core evaluator
+        function calculateRiemann(a, b, n, type) {
+            const h = (b - a) / n;
+            let sum = 0;
+
+            for (let i = 0; i < n; i++) {
+                let evalPoint = 0;
+                if (type === 'left') {
+                    evalPoint = a + i * h;
+                    sum += evaluateFunction(evalPoint) * h;
+                } else if (type === 'right') {
+                    evalPoint = a + (i + 1) * h;
+                    sum += evaluateFunction(evalPoint) * h;
+                } else if (type === 'midpoint') {
+                    evalPoint = a + (i + 0.5) * h;
+                    sum += evaluateFunction(evalPoint) * h;
+                } else if (type === 'trapezoid') {
+                    const y1 = evaluateFunction(a + i * h);
+                    const y2 = evaluateFunction(a + (i + 1) * h);
+                    sum += 0.5 * (y1 + y2) * h;
+                }
+            }
+            return sum;
+        }
+
+        // Transform Cartesian x to Screen pixel px
+        function toPxX(mathX) {
+            return originX + mathX * zoom;
+        }
+
+        // Transform Cartesian y to Screen pixel py
+        function toPxY(mathY) {
+            return originY - mathY * zoom;
+        }
+
+        // Transform Screen px to Cartesian x
+        function toMathX(px) {
+            return (px - originX) / zoom;
+        }
+
+        // Transform Screen py to Cartesian y
+        function toMathY(py) {
+            return (originY - py) / zoom;
+        }
+
+        // Draw everything on the canvas
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            drawGrid();
+            drawAxes();
+            
+            // Plot functional elements
+            if (compiledFunction) {
+                drawIntegralHighlight();
+                if (enableRiemann.checked) {
+                    drawRiemannVisualizer();
+                }
+                drawFunctionCurve();
+            }
+
+            // Draw interaction handles for limits
+            drawLimitLines();
+        }
+
+        // Draw coordinate grid system
+        function drawGrid() {
+            // Adaptive step size depends on zoom
+            let gridStep = 1;
+            if (zoom > 150) gridStep = 0.2;
+            else if (zoom > 80) gridStep = 0.5;
+            else if (zoom < 15) gridStep = 5;
+            else if (zoom < 6) gridStep = 10;
+
+            ctx.lineWidth = 1;
+
+            // Draw vertical minor grid lines
+            const xMin = toMathX(0);
+            const xMax = toMathX(canvas.width);
+            const startX = Math.floor(xMin / gridStep) * gridStep;
+            
+            ctx.strokeStyle = '#1e293b'; // Slate-800 grid line
+            ctx.fillStyle = '#64748b'; // Slate-500 font color
+            ctx.font = '10px monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+
+            for (let x = startX; x <= xMax; x += gridStep) {
+                const px = toPxX(x);
+                // Draw grid line
+                ctx.beginPath();
+                ctx.strokeStyle = (Math.abs(x) < 0.001) ? '#475569' : '#1e293b'; // Stronger center line
+                ctx.moveTo(px, 0);
+                ctx.lineTo(px, canvas.height);
+                ctx.stroke();
+
+                // Draw X scale number text (offset slightly from axes if desired)
+                if (Math.abs(x) > 0.001) {
+                    ctx.fillText(Number(x.toFixed(2)), px, originY + 6);
+                }
+            }
+
+            // Draw horizontal minor grid lines
+            const yMin = toMathY(canvas.height);
+            const yMax = toMathY(0);
+            const startY = Math.floor(yMin / gridStep) * gridStep;
+
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+
+            for (let y = startY; y <= yMax; y += gridStep) {
+                const py = toPxY(y);
+                // Draw grid line
+                ctx.beginPath();
+                ctx.strokeStyle = (Math.abs(y) < 0.001) ? '#475569' : '#1e293b';
+                ctx.moveTo(0, py);
+                ctx.lineTo(canvas.width, py);
+                ctx.stroke();
+
+                // Draw Y scale number text
+                if (Math.abs(y) > 0.001) {
+                    ctx.fillText(Number(y.toFixed(2)), originX - 8, py);
+                }
+            }
+        }
+
+        // Main axes drawing helper
+        function drawAxes() {
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#64748b'; // Strong Slate-500 axes
+
+            // X Axis
+            ctx.beginPath();
+            ctx.moveTo(0, originY);
+            ctx.lineTo(canvas.width, originY);
+            ctx.stroke();
+
+            // Y Axis
+            ctx.beginPath();
+            ctx.moveTo(originX, 0);
+            ctx.lineTo(originX, canvas.height);
+            ctx.stroke();
+
+            // Zero origin indicator
+            ctx.fillStyle = '#64748b';
+            ctx.font = '10px monospace';
+            ctx.textAlign = 'right';
+            ctx.fillText("0", originX - 6, originY + 6);
+        }
+
+        // Draw exact continuous function curve
+        function drawFunctionCurve() {
+            ctx.strokeStyle = '#3b82f6'; // Bright Indigo/Blue primary function color
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+
+            let isFirst = true;
+            for (let px = 0; px <= canvas.width; px += 2) {
+                const mathX = toMathX(px);
+                const mathY = evaluateFunction(mathX);
+
+                if (!isNaN(mathY) && isFinite(mathY)) {
+                    const py = toPxY(mathY);
+                    if (isFirst) {
+                        ctx.moveTo(px, py);
+                        isFirst = false;
+                    } else {
+                        ctx.lineTo(px, py);
+                    }
+                } else {
+                    isFirst = true; // Break line path on invalid bounds
+                }
+            }
+            ctx.stroke();
+        }
+
+        // Translucent highlight overlay for exact definite integral under the curve
+        function drawIntegralHighlight() {
+            // Draw resolution matching the pixel steps on the grid
+            const startPx = Math.max(0, toPxX(Math.min(limitA, limitB)));
+            const endPx = Math.min(canvas.width, toPxX(Math.max(limitA, limitB)));
+
+            if (startPx >= endPx) return;
+
+            // We divide paths into positive (green/blue) and negative (red) areas
+            ctx.save();
+            
+            // Render positive/negative areas under the curve
+            ctx.lineWidth = 0;
+            let currentPathPositive = null; // true = above axis, false = below axis, null = new path
+
+            function closeAndFillPath(path, isPositive) {
+                if (!path || path.length < 2) return;
+                ctx.beginPath();
+                // Move to start on x-axis
+                ctx.moveTo(path[0].px, originY);
+                // Draw curve points
+                for (let pt of path) {
+                    ctx.lineTo(pt.px, pt.py);
+                }
+                // Line back to the end on x-axis
+                ctx.lineTo(path[path.length - 1].px, originY);
+                ctx.closePath();
+
+                // Style based on orientation (Above: Soft Emerald green, Below: Soft Rose red)
+                ctx.fillStyle = isPositive ? 'rgba(16, 185, 129, 0.15)' : 'rgba(244, 63, 94, 0.15)';
+                ctx.fill();
+            }
+
+            let activePath = [];
+
+            for (let px = startPx; px <= endPx; px += 1) {
+                const mathX = toMathX(px);
+                const mathY = evaluateFunction(mathX);
+                const py = toPxY(mathY);
+                const isPositive = mathY >= 0;
+
+                if (currentPathPositive === null) {
+                    currentPathPositive = isPositive;
+                    activePath.push({px, py});
+                } else if (currentPathPositive === isPositive) {
+                    activePath.push({px, py});
+                } else {
+                    // Crossing the x-axis boundary, complete current segment
+                    // Estimate crossing coordinate
+                    const crossPx = px - 0.5;
+                    activePath.push({px: crossPx, py: originY});
+                    closeAndFillPath(activePath, currentPathPositive);
+
+                    // Start new path segment
+                    activePath = [{px: crossPx, py: originY}, {px, py}];
+                    currentPathPositive = isPositive;
+                }
+            }
+
+            // Fill final leftover path
+            closeAndFillPath(activePath, currentPathPositive);
+            ctx.restore();
+        }
+
+        // Draw Riemann rectangles/trapezoids overlays
+        function drawRiemannVisualizer() {
+            const minLim = Math.min(limitA, limitB);
+            const maxLim = Math.max(limitA, limitB);
+            const width = maxLim - minLim;
+            const h = width / partitions;
+
+            ctx.save();
+            ctx.lineWidth = 1.5;
+
+            for (let i = 0; i < partitions; i++) {
+                const xStart = minLim + i * h;
+                const xEnd = xStart + h;
+
+                let rectX = 0;
+                let rectY = 0; // Value of function evaluating sum height
+
+                if (riemannType === 'left') {
+                    rectX = xStart;
+                    rectY = evaluateFunction(rectX);
+                } else if (riemannType === 'right') {
+                    rectX = xEnd;
+                    rectY = evaluateFunction(rectX);
+                } else if (riemannType === 'midpoint') {
+                    rectX = xStart + h / 2;
+                    rectY = evaluateFunction(rectX);
+                }
+
+                // Render standard Rectangle Riemann subdivisions
+                if (riemannType !== 'trapezoid') {
+                    const pXStart = toPxX(xStart);
+                    const pXEnd = toPxX(xEnd);
+                    const pYTop = toPxY(rectY);
+                    const rectW = pXEnd - pXStart;
+                    const rectH = originY - pYTop; // Directional height based on origin
+
+                    // Soft semi-translucent Amber overlay
+                    ctx.fillStyle = 'rgba(245, 158, 11, 0.25)';
+                    ctx.strokeStyle = 'rgba(245, 158, 11, 0.7)';
+                    
+                    ctx.beginPath();
+                    ctx.rect(pXStart, pYTop, rectW, rectH);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Optional node indicators at evaluated point
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.beginPath();
+                    ctx.arc(toPxX(rectX), pYTop, 3, 0, 2 * Math.PI);
+                    ctx.fill();
+
+                } else {
+                    // Trapezoidal partition drawer
+                    const pXStart = toPxX(xStart);
+                    const pXEnd = toPxX(xEnd);
+                    const y1 = evaluateFunction(xStart);
+                    const y2 = evaluateFunction(xEnd);
+                    const pY1 = toPxY(y1);
+                    const pY2 = toPxY(y2);
+
+                    ctx.fillStyle = 'rgba(245, 158, 11, 0.25)';
+                    ctx.strokeStyle = 'rgba(245, 158, 11, 0.7)';
+
+                    ctx.beginPath();
+                    ctx.moveTo(pXStart, originY);
+                    ctx.lineTo(pXStart, pY1);
+                    ctx.lineTo(pXEnd, pY2);
+                    ctx.lineTo(pXEnd, originY);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Corner node markers
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.beginPath();
+                    ctx.arc(pXStart, pY1, 3, 0, 2 * Math.PI);
+                    ctx.arc(pXEnd, pY2, 3, 0, 2 * Math.PI);
+                    ctx.fill();
+                }
+            }
+            ctx.restore();
+        }
+
+        // Draw Interactive Boundary handles and vertical boundaries
+        function drawLimitLines() {
+            const list = [{val: limitA, label: 'a', color: '#10b981'}, {val: limitB, label: 'b', color: '#8b5cf6'}];
+
+            list.forEach(item => {
+                const px = toPxX(item.val);
+                
+                // Vertical bounding indicator line
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([4, 4]);
+                ctx.strokeStyle = item.color;
+                ctx.beginPath();
+                ctx.moveTo(px, 0);
+                ctx.lineTo(px, canvas.height);
+                ctx.stroke();
+                ctx.setLineDash([]); // Reset line style
+
+                // Interactive slider handle base coordinates (Centered near current function position or bottom)
+                const funcVal = evaluateFunction(item.val);
+                // Fallback inside coordinate viewing frustum if math limits evaluate out of viewport space
+                const py = Math.max(50, Math.min(canvas.height - 50, toPxY(funcVal)));
+
+                // Hover style check
+                const isHovered = draggingLimit === item.label;
+
+                // Glowing background target circle
+                ctx.fillStyle = isHovered ? 'rgba(255,255,255,0.2)' : 'rgba(15, 23, 42, 0.6)';
+                ctx.strokeStyle = item.color;
+                ctx.lineWidth = 2.5;
+
+                ctx.beginPath();
+                ctx.arc(px, py, isHovered ? 15 : 12, 0, 2 * Math.PI);
+                ctx.fill();
+                ctx.stroke();
+
+                // Interactive character text inside marker circle
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 11px system-ui, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(item.label, px, py);
+            });
+        }
+
+        // Listeners integration for interactive controls
+        function attachListeners() {
+            // Function text updates
+            funcInput.addEventListener('input', () => {
+                parseAndCompile();
+                updateDashboard();
+                draw();
+            });
+
+            // Boundary dynamic input adjustments
+            limitAInput.addEventListener('input', () => {
+                updateDashboard();
+                draw();
+            });
+            limitBInput.addEventListener('input', () => {
+                updateDashboard();
+                draw();
+            });
+
+            // Riemann Switch Configuration toggling
+            enableRiemann.addEventListener('change', () => {
+                updateDashboard();
+                draw();
+            });
+
+            // Partitions range updater
+            partitionsRange.addEventListener('input', () => {
+                updateDashboard();
+                draw();
+            });
+
+            // Dynamic interactive panning/dragging actions
+            canvas.addEventListener('mousedown', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left;
+                const mouseY = e.clientY - rect.top;
+
+                // 1. Detect click hits on Limit slider boundaries handle "a" and "b"
+                const list = [{val: limitA, label: 'a'}, {val: limitB, label: 'b'}];
+                let clickedHandle = null;
+
+                for (let item of list) {
+                    const hX = toPxX(item.val);
+                    const funcVal = evaluateFunction(item.val);
+                    const hY = Math.max(50, Math.min(canvas.height - 50, toPxY(funcVal)));
+
+                    const dist = Math.hypot(mouseX - hX, mouseY - hY);
+                    if (dist <= handleGrabRadius) {
+                        clickedHandle = item.label;
+                        break;
+                    }
+                }
+
+                if (clickedHandle) {
+                    draggingLimit = clickedHandle;
+                } else {
+                    // Standard drag-pan origin behavior
+                    isDragging = true;
+                    lastMouseX = mouseX;
+                    lastMouseY = mouseY;
+                }
+            });
+
+            canvas.addEventListener('mousemove', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left;
+                const mouseY = e.clientY - rect.top;
+
+                if (draggingLimit) {
+                    // Update the dragging math bound limit
+                    const val = parseFloat(toMathX(mouseX).toFixed(2));
+                    if (draggingLimit === 'a') {
+                        limitAInput.value = val;
+                    } else {
+                        limitBInput.value = val;
+                    }
+                    updateDashboard();
+                    draw();
+                } else if (isDragging) {
+                    // Moving origin point coordinate space
+                    const dx = mouseX - lastMouseX;
+                    const dy = mouseY - lastMouseY;
+                    originX += dx;
+                    originY += dy;
+                    lastMouseX = mouseX;
+                    lastMouseY = mouseY;
+                    draw();
+                } else {
+                    // Change cursor type contextually over clickable bound elements
+                    const list = [{val: limitA}, {val: limitB}];
+                    let hovering = false;
+                    for (let item of list) {
+                        const hX = toPxX(item.val);
+                        const funcVal = evaluateFunction(item.val);
+                        const hY = Math.max(50, Math.min(canvas.height - 50, toPxY(funcVal)));
+                        if (Math.hypot(mouseX - hX, mouseY - hY) <= handleGrabRadius) {
+                            hovering = true;
+                            break;
+                        }
+                    }
+                    canvas.style.cursor = hovering ? 'ew-resize' : 'grab';
+                }
+            });
+
+            // End touch/mouse dragging parameters
+            window.addEventListener('mouseup', () => {
+                isDragging = false;
+                draggingLimit = null;
+                draw();
+            });
+
+            // Scroll zoom interactions inside mouse context
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const rect = canvas.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left;
+                const mouseY = e.clientY - rect.top;
+
+                // Zoom factor changes relative to wheel magnitude direction
+                const mathMouseX = toMathX(mouseX);
+                const mathMouseY = toMathY(mouseY);
+
+                const zoomFactor = e.deltaY < 0 ? 1.15 : 0.85;
+                const nextZoom = Math.max(3, Math.min(1000, zoom * zoomFactor));
+                
+                zoom = nextZoom;
+                
+                // Keep the coordinate scale anchored precisely on coordinates where mouse is hovering
+                originX = mouseX - mathMouseX * zoom;
+                originY = mouseY + mathMouseY * zoom;
+
+                draw();
+            }, { passive: false });
+
+            // Button Utility mappings
+            zoomInBtn.addEventListener('click', () => {
+                zoom *= 1.25;
+                draw();
+            });
+
+            zoomOutBtn.addEventListener('click', () => {
+                zoom *= 0.8;
+                draw();
+            });
+
+            centerViewBtn.addEventListener('click', () => {
+                centerOrigin();
+                draw();
+            });
+
+            resetViewBtn.addEventListener('click', () => {
+                zoom = 40;
+                centerOrigin();
+                draw();
+            });
+
+            // Window resize adjustment events handler
+            window.addEventListener('resize', () => {
+                const oldCenterMathX = toMathX(canvas.width / 2);
+                const oldCenterMathY = toMathY(canvas.height / 2);
+                
+                resizeCanvas();
+                
+                // Recenter coordinate camera using equivalent ratios
+                originX = canvas.width / 2 - oldCenterMathX * zoom;
+                originY = canvas.height / 2 + oldCenterMathY * zoom;
+                
+                draw();
+            });
+        }
+
+        // Load Preset Functions seamlessly
+        function loadPreset(funcStr, a, b) {
+            funcInput.value = funcStr;
+            limitAInput.value = a;
+            limitBInput.value = b;
+            
+            // Adjust visual zoom settings automatically based on coordinates
+            const span = Math.abs(b - a);
+            zoom = Math.min(250, Math.max(15, (canvas.width * 0.4) / (span || 1)));
+            centerOrigin();
+            
+            parseAndCompile();
+            updateDashboard();
+            draw();
+        }
+
+        // Change Active Riemann sums model types
+        function setRiemannType(type) {
+            riemannType = type;
+            
+            // Toggle sidebar button visually active states
+            document.querySelectorAll('.riemann-btn').forEach(btn => {
+                btn.className = "riemann-btn px-2 py-1.5 text-xs font-medium rounded transition text-slate-400 hover:text-white";
+            });
+            document.getElementById(`riemann_${type}`).className = "riemann-btn px-2 py-1.5 text-xs font-medium rounded transition bg-blue-600 text-white shadow";
+            
+            updateDashboard();
+            draw();
+        }
+
+        // Start App on ready
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
